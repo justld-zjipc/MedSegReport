@@ -37,6 +37,8 @@ medsegreport llm-test                           # 发送短文本测试连接
 | `openai` | `https://api.openai.com/v1` | `gpt-4o-mini` | `auto` |
 | `ollama` | `http://127.0.0.1:11434/v1` | `qwen2.5vl:7b` | `auto` |
 
+> `deepseek-flash` 为 DeepSeek API 当前公开发布的正式模型名（对应 DeepSeek-V4.1-Flash，支持图像输入）；部署前可在 [DeepSeek 模型与价格页](https://api-docs.deepseek.com/zh-cn/quick_start/pricing/)核对最新模型列表。
+
 ## 可配置字段
 
 | 字段 | 说明 |
