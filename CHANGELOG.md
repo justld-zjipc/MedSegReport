@@ -18,6 +18,8 @@
   `llm-config` / `llm-test` / `list` / `serve`；
 - 大模型报告草稿：OpenAI 兼容多模态接口（DeepSeek 预设），两层报告模板（科室 + 检查类型，
   内置 7 组），`/templates` 模板管理页与 JSON 导入导出；
+- 模型中文显示名：预训练模型在工作台下拉框显示「中文名（原名）」，
+  自定义模型可经 `import-model --display-name` 设置，缺省回退原名；
 - 报告 PDF 导出（中文支持、定量表、送模切片留痕）；
 - 训练与验证：`/train` 页与 CLI，Dice / IoU / Hausdorff95 指标；
 - 合规边界：报告固定「人工复核」标记与免责声明，禁止编造病史与参考值；凭据脱敏存储。

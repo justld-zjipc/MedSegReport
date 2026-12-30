@@ -10,7 +10,7 @@ Pick a model → upload volume → infer (mask + quantification) → curate & se
 
 ## 1. Pick a model
 
-The "published models" list is maintained automatically by the server: imported pretrained models appear by name — **just pick one**. Refresh the page to see newly imported models.
+The "published models" list is maintained automatically by the server: imported pretrained models appear by name — **just pick one**. Pretrained models show a Chinese display name in the dropdown (e.g. "海马体 MRI（hippocampus-nnunet）") so non-medical users can identify them; custom-trained models fall back to their raw name, and you can set one at import with `medsegreport import-model --display-name "<display name>"`. Refresh the page to see newly imported models.
 
 On first start, the service auto-downloads pretrained models and sample cases from ModelScope (a "sample resource preparation" card at the top shows the progress bar; a one-click retry is available on failure). Models appear in the list as downloads complete. When models are imported but sample cases are missing, startup and retry also fetch the missing samples.
 

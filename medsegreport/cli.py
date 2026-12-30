@@ -44,6 +44,8 @@ def build_parser() -> argparse.ArgumentParser:
     q.add_argument("--checkpoint", default="checkpoint_best.safetensors")
     q.add_argument("--device", default="cuda")
     q.add_argument("--note", default="")
+    q.add_argument("--display-name", default="",
+                   help="工作台下拉框显示的中文名称（如「海马体 MRI」），留空显示模型原名")
 
     q = sub.add_parser("train", help="训练 3D 分割模型（nnU-Net v2）")
     q.add_argument("--dataset", required=True)
@@ -122,7 +124,8 @@ def main(argv: list[str] | None = None) -> int:
         folds = [int(x) for x in args.folds.split(",") if x.strip()] or None
         spec = import_release(
             args.source, args.name, args.version, dataset=args.dataset, dataset_id=args.dataset_id,
-            folds=folds, checkpoint=args.checkpoint, note=args.note, device=args.device,
+            folds=folds, checkpoint=args.checkpoint, note=args.note, display_name=args.display_name,
+            device=args.device,
         )
         print(f"模型已导入: {spec.name}/{spec.version} (backend={spec.backend}, folds={spec.folds})")
     elif args.cmd == "train":
@@ -211,7 +214,8 @@ def main(argv: list[str] | None = None) -> int:
             print(f"  - {d.name}: {d.num_training} 训练 / {d.num_test} 测试, 标签={d.labels}")
         print("模型:")
         for m in list_models():
-            print(f"  - {m.name}/{m.version}: backend={m.backend}, dataset={m.dataset}, folds={m.folds}")
+            label = f"（{m.display_name}）" if m.display_name else ""
+            print(f"  - {m.name}/{m.version}{label}: backend={m.backend}, dataset={m.dataset}, folds={m.folds}")
     elif args.cmd == "serve":
         import uvicorn
 

@@ -56,6 +56,11 @@ function latestModels(models){
   return out;
 }
 
+/* 模型显示名：display_name 非空时显示「中文名（原名）」，否则显示原名。 */
+function modelLabel(m){
+  return m && m.display_name ? `${m.display_name}（${m.name}）` : (m ? m.name : '');
+}
+
 async function api(url, opts){
   const r = await fetch(url, opts);
   const j = await r.json().catch(() => ({}));

@@ -199,9 +199,10 @@ async function refreshState(){
   $('llm-summary').textContent = l.enabled
     ? '已启用 ' + (l.model || '') + (l.has_api_key ? '（密钥 ' + l.api_key_masked + '）' : '（未设密钥）') + ' · 仅生成报告草稿时使用'
     : '未启用：推理与定量结果不受影响；仅生成报告草稿时需要配置';
-  const ms = Object.keys(latestModels(s.models)).sort();
+  const mmap = latestModels(s.models);
+  const ms = Object.keys(mmap).sort();
   const prevModel = $('inf-model').value;
-  $('inf-model').innerHTML = ms.length ? ms.map(x => `<option>${esc(x)}</option>`).join('') : '<option value="" disabled>暂无可用模型</option>';
+  $('inf-model').innerHTML = ms.length ? ms.map(x => `<option value="${esc(x)}">${esc(modelLabel(mmap[x]))}</option>`).join('') : '<option value="" disabled>暂无可用模型</option>';
   // 保持用户已选模型；否则默认选推荐的海马体模型，再退回字母序第一个
   $('inf-model').value = ms.includes(prevModel) ? prevModel
     : (ms.includes('hippocampus-nnunet') ? 'hippocampus-nnunet' : (ms[0] || ''));
@@ -296,8 +297,7 @@ function updateSampleRow(){
 function showModelMeta(){
   if(!latestState) return;
   const m = latestModels(latestState.models)[$('inf-model').value];
-  $('model-meta').textContent = m ? `后端 ${m.backend} · 训练数据集 ${m.dataset} · folds=${m.folds.join(',')}` : '';
-}
+  $('model-meta').textContent = m ? `后端 ${m.backend} · 训练数据集 ${m.dataset} · folds=${m.folds.join(',')}` : '';}
 
 function toggleLlmBody(){
   const body = $('llm-body'), btn = $('llm-toggle-btn');

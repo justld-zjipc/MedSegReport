@@ -16,6 +16,9 @@ medsegreport list                               # 列出已导入的数据集与
 
 ```bash
 medsegreport import-model --source <解压目录> --name <名称> --version <版本> --dataset <数据集名>
+# 可选：为工作台下拉框设置中文显示名（省略则显示模型原名）
+medsegreport import-model --source <解压目录> --name <名称> --version <版本> --dataset <数据集名> \
+  --display-name "<中文名，如 海马体 MRI>"
 # 示例（快速开始的海马体模型）：
 medsegreport import-model --source msr-weights/import/hippocampus-nnunet-0.1.0 \
   --name hippocampus-nnunet --version 0.1.0 --dataset hippocampus

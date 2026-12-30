@@ -95,7 +95,7 @@ MedSegReport/
 
 - `DatasetSpec`: `channels` (`"0": "MRI"` etc.), `modality`, `labels` (name → integer), `dataset_id` (nnU-Net `DatasetXXX` identifier), `num_training`, `source`. Multi-channel/multi-class are reserved at the contract level.
 - `SplitSpec`: `train` / `val` / `test` case-ID lists, stored in `data/datasets/<name>/splits.json`.
-- `ModelSpec`: `backend`, `dataset`, `dataset_id`, `configuration`, `folds`, `checkpoint`, `labels`, `device`, stored in `data/models/<name>/<version>/model.yaml`.
+- `ModelSpec`: `backend`, `dataset`, `dataset_id`, `configuration`, `folds`, `checkpoint`, `labels`, `device`, stored in `data/models/<name>/<version>/model.yaml`; the optional `display_name` is the Chinese label shown in the workbench dropdown (written from the bootstrap manifest for pretrained models, settable via `import-model --display-name`, falling back to the raw name).
 
 On-disk channel convention: MedSegReport's unified layout is `images/<case>_000.nii.gz`, `_001.nii.gz`; importing nnU-Net raw format maps `_0000` to `_000`, and training maps back to nnU-Net's `_0000`. In-memory convention: `(C, X, Y, Z)` float32 image, `(X, Y, Z)` int16 label/mask.
 

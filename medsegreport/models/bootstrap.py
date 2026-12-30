@@ -30,19 +30,20 @@ DOWNLOAD_RETRIES = 3
 CHUNK_SIZE = 1 << 20
 
 # 预训练模型清单：zip 在 ModelScope 仓库中的路径与导入参数（与 README 模型对照表一致）。
+# display_name 为工作台模型下拉框显示的中文名称；自定义模型无此字段时回退显示原名。
 PREBUILT_MODELS: list[dict[str, str]] = [
     {"zip": "models/hippocampus-nnunet-0.1.0.zip", "name": "hippocampus-nnunet", "version": "0.1.0",
-     "dataset": "hippocampus", "dataset_id": "Dataset004_Hippocampus"},
+     "dataset": "hippocampus", "dataset_id": "Dataset004_Hippocampus", "display_name": "海马体 MRI"},
     {"zip": "models/Task02_Heart-0.1.0.zip", "name": "Task02_Heart", "version": "0.1.0",
-     "dataset": "Task02_Heart", "dataset_id": "Dataset999_Task02_Heart"},
+     "dataset": "Task02_Heart", "dataset_id": "Dataset999_Task02_Heart", "display_name": "心脏左心房 MRI"},
     {"zip": "models/Task05_Prostate-0.1.0.zip", "name": "Task05_Prostate", "version": "0.1.0",
-     "dataset": "Task05_Prostate", "dataset_id": "Dataset999_Task05_Prostate"},
+     "dataset": "Task05_Prostate", "dataset_id": "Dataset999_Task05_Prostate", "display_name": "前列腺 MRI（T2+ADC）"},
     {"zip": "models/Task07_Pancreas-0.1.0.zip", "name": "Task07_Pancreas", "version": "0.1.0",
-     "dataset": "Task07_Pancreas", "dataset_id": "Dataset999_Task07_Pancreas"},
+     "dataset": "Task07_Pancreas", "dataset_id": "Dataset999_Task07_Pancreas", "display_name": "胰腺 CT"},
     {"zip": "models/Task09_Spleen-0.1.0.zip", "name": "Task09_Spleen", "version": "0.1.0",
-     "dataset": "Task09_Spleen", "dataset_id": "Dataset999_Task09_Spleen"},
+     "dataset": "Task09_Spleen", "dataset_id": "Dataset999_Task09_Spleen", "display_name": "脾脏 CT"},
     {"zip": "models/Task10_Colon-0.1.0.zip", "name": "Task10_Colon", "version": "0.1.0",
-     "dataset": "Task10_Colon", "dataset_id": "Dataset999_Task10_Colon"},
+     "dataset": "Task10_Colon", "dataset_id": "Dataset999_Task10_Colon", "display_name": "结肠 CT"},
 ]
 
 # 示例病例清单：目标目录以模型名命名（样本目录即模型 → 默认病例的映射）。
@@ -228,6 +229,7 @@ def run_bootstrap(
             source = _extract_zip(dest, tmp_root / (dest.stem + "-extract"))
             import_fn(source=source, name=spec["name"], version=spec["version"],
                       dataset=spec["dataset"], dataset_id=spec["dataset_id"],
+                      display_name=str(spec.get("display_name", "")),
                       note="ModelScope 预训练模型自动导入")
             dest.unlink(missing_ok=True)
             imported += 1

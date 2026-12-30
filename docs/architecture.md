@@ -95,7 +95,7 @@ MedSegReport/
 
 - `DatasetSpec`：`channels`（`"0": "MRI"` 等）、`modality`、`labels`（名称→整数）、`dataset_id`（nnU-Net `DatasetXXX` 标识）、`num_training`、`source`。多通道/多类别在契约层已预留。
 - `SplitSpec`：`train` / `val` / `test` 病例 ID 列表，存于 `data/datasets/<name>/splits.json`。
-- `ModelSpec`：`backend`、`dataset`、`dataset_id`、`configuration`、`folds`、`checkpoint`、`labels`、`device`，存于 `data/models/<name>/<version>/model.yaml`。
+- `ModelSpec`：`backend`、`dataset`、`dataset_id`、`configuration`、`folds`、`checkpoint`、`labels`、`device`，存于 `data/models/<name>/<version>/model.yaml`；可选 `display_name` 为工作台下拉框的中文显示名（预训练模型由 bootstrap 清单写入，自定义模型可经 `import-model --display-name` 设置，缺省回退原名）。
 
 磁盘通道约定：MedSegReport 统一布局为 `images/<case>_000.nii.gz`、`_001.nii.gz`；导入 nnU-Net 原始格式时自动把 `_0000` 映射为 `_000`，训练时再反向映射回 nnU-Net 要求的 `_0000`。内存约定为 `(C, X, Y, Z)` float32 影像、`(X, Y, Z)` int16 标签/掩膜。
 

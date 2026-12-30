@@ -16,6 +16,9 @@ By default the server auto-downloads and imports pretrained models on first star
 
 ```bash
 medsegreport import-model --source <unzipped dir> --name <name> --version <version> --dataset <dataset>
+# Optional: set a Chinese display name for the workbench dropdown (omit to show the raw name)
+medsegreport import-model --source <unzipped dir> --name <name> --version <version> --dataset <dataset> \
+  --display-name "<display name>"
 # Example (the quick-start hippocampus model):
 medsegreport import-model --source msr-weights/import/hippocampus-nnunet-0.1.0 \
   --name hippocampus-nnunet --version 0.1.0 --dataset hippocampus

@@ -70,11 +70,11 @@ async function refreshState(){
   $('notice').textContent = s.disclaimer;
   const latest = latestModels(s.models);
   $('assets').innerHTML = '<b>已导入数据集</b><table>' + (s.datasets.length ? s.datasets.map(d => `<tr><td>${esc(d.name)}</td><td>${d.num_training} 训练 / ${d.num_test} 测试</td><td>${Object.entries(d.labels).filter(([k, v]) => v > 0).map(([k, v]) => esc(k) + ':' + v).join(', ')}</td><td>${esc(d.source || '')}</td></tr>`).join('') : '<tr><td class="muted">无</td></tr>') + '</table>' +
-    '<b style="display:block;margin-top:10px">已发布模型（自动同步到推理工作台）</b><table>' + (Object.keys(latest).length ? Object.values(latest).map(m => `<tr><td>${esc(m.name)}</td><td>${esc(m.backend)}</td><td>folds=${esc(m.folds.join(','))}</td></tr>`).join('') : '<tr><td class="muted">无</td></tr>') + '</table>';
+    '<b style="display:block;margin-top:10px">已发布模型（自动同步到推理工作台）</b><table>' + (Object.keys(latest).length ? Object.values(latest).map(m => `<tr><td>${esc(modelLabel(m))}</td><td>${esc(m.backend)}</td><td>folds=${esc(m.folds.join(','))}</td></tr>`).join('') : '<tr><td class="muted">无</td></tr>') + '</table>';
   const ds = s.datasets.map(d => d.name);
   const ms = Object.keys(latest).sort();
   $('tr-dataset').innerHTML = ds.map(x => `<option>${esc(x)}</option>`).join('');
-  $('val-model').innerHTML = ms.map(x => `<option>${esc(x)}</option>`).join('');
+  $('val-model').innerHTML = ms.map(x => `<option value="${esc(x)}">${esc(modelLabel(latest[x]))}</option>`).join('');
 }
 
 function submitDataset(){

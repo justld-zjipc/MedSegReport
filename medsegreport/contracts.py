@@ -42,6 +42,7 @@ class ModelSpec(BaseModel):
     device: str = "cuda"
     labels: dict[str, int]
     note: str = ""
+    display_name: str = ""
     created_at: str = Field(default_factory=utc_now)
 
 

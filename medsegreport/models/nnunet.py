@@ -65,6 +65,7 @@ def import_release(
     folds: list[int] | None = None,
     checkpoint: str = "checkpoint_best.safetensors",
     note: str = "",
+    display_name: str = "",
     device: str = "cuda",
 ) -> ModelSpec:
     """Import an nnU-Net v2 trained model folder as a versioned MedSegReport model."""
@@ -109,6 +110,7 @@ def import_release(
         device=device,
         labels=labels,
         note=note,
+        display_name=display_name,
     )
     (target / "model.yaml").write_text(yaml.safe_dump(spec.model_dump(), sort_keys=False), encoding="utf-8")
     return spec
