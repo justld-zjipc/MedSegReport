@@ -29,4 +29,4 @@
 - 中文文档：README、usage、llm、templates、deployment、cli、architecture、modules、models（模型卡）；
 - 英文文档：`docs/en/` 全套镜像。
 
-[0.1.0]: https://github.com/<YOUR_ACCOUNT>/MedSegReport/releases/tag/v0.1.0
+[0.1.0]: https://github.com/justld-zjipc/MedSegReport/releases/tag/v0.1.0
