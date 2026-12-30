@@ -1,0 +1,50 @@
+{
+  "id": "cardiac_mri",
+  "name": "左心房 MRI 形态诊断",
+  "version": "1.1",
+  "scope": "适用于心脏 MRI 左心房分割的影像诊断意见与鉴别诊断草稿，定量结果作为诊断依据。",
+  "fields": [
+    {
+      "key": "findings",
+      "title": "影像所见",
+      "required": true,
+      "hint": "客观描述左心房轮廓、腔形态、边界及与周围心腔/大血管的毗邻关系，逐条陈述。"
+    },
+    {
+      "key": "chamber_summary",
+      "title": "心腔定量",
+      "required": false,
+      "hint": "按左心房标签汇总体积、占比与空间分布，作为诊断依据。"
+    },
+    {
+      "key": "reference_comparison",
+      "title": "参考与对照",
+      "required": false,
+      "hint": "说明给定数据是否提供正常参考范围、对侧或既往检查对照；如有则作对照描述，如无则明确说明缺乏对照，不得臆造参考值。"
+    },
+    {
+      "key": "diagnosis",
+      "title": "诊断意见",
+      "required": true,
+      "hint": "基于左心房形态与定量给出影像诊断倾向，表述为辅助诊断意见。"
+    },
+    {
+      "key": "differential",
+      "title": "鉴别诊断",
+      "required": true,
+      "hint": "列出左心房扩大、心房重构或占位性病变等需鉴别方向，并简述支持与不支持点。上述方向仅作提示，须依据给定影像与定量证据取舍，不得罗列证据未支持的病种，证据不足时明确说明无法鉴别。"
+    },
+    {
+      "key": "basis",
+      "title": "诊断依据",
+      "required": true,
+      "hint": "逐条对应影像所见与体积/占比定量说明诊断倾向的理由。"
+    },
+    {
+      "key": "uncertainty",
+      "title": "不确定性与复核建议",
+      "required": false,
+      "hint": "说明无心电/超声/临床病史、仅凭分割定量带来的不确定性，并给出医师复核重点。"
+    }
+  ]
+}

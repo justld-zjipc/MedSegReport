@@ -1,0 +1,17 @@
+data_dir: data
+runs_dir: runs
+default_backend: nnunet
+default_device: cuda
+default_modality: [MRI]
+slice_window_percentiles: [1.0, 99.0]
+metrics: [dice, iou, hausdorff95]
+llm:
+  enabled: false
+  base_url: https://api.deepseek.com
+  api_key_env: MEDSEGREPORT_LLM_API_KEY
+  model: deepseek-flash
+  timeout: 60
+  max_slices: 3
+  send_images: true
+  thinking: disabled
+disclaimer: "AI 生成草稿，仅供科研与教学参考，需由临床医师复核，禁止直接用于诊疗决策。"

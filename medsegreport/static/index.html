@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedSegReport · 分割推理与报告工作台</title>
+<link rel="stylesheet" href="/static/common.css">
+</head>
+<body>
+<header>
+  <h1>MedSegReport · 分割推理与报告工作台</h1>
+  <nav><a class="active" href="/">推理工作台</a><a href="/templates">报告模板管理</a></nav>
+  <span>科研演示 · 单机单任务</span>
+</header>
+<div class="notice" id="notice">加载中…</div>
+<main>
+  <section class="card" id="bootstrap-card" style="display:none">
+    <h2>示例资源准备</h2>
+    <div id="bootstrap-body" class="muted"></div>
+  </section>
+  <section class="card">
+    <h2>选择模型</h2>
+    <div class="muted hint">以下为服务器上已发布的模型，直接选择即可使用。</div>
+    <label>模型</label><select id="inf-model"></select>
+    <div id="model-empty-tip" class="muted" style="display:none;margin-top:6px">
+      尚无可用模型：服务正在自动下载预训练模型与示例数据（进度见上方「示例资源准备」）；也可按 README「预训练模型与示例数据」手动下载导入。
+    </div>
+    <div id="model-meta" class="hint muted"></div>
+  </section>
+  <section class="card">
+    <h2>大模型配置 <button class="secondary" id="llm-toggle-btn" onclick="toggleLlmBody()">展开配置</button></h2>
+    <div id="llm-summary" class="hint muted" style="margin-bottom:6px">加载中…</div>
+    <div id="llm-body" style="display:none">
+    <div class="muted" id="llm-meta" style="margin-bottom:6px">加载中…</div>
+    <label>快速预设</label>
+    <select id="llm-preset" onchange="applyPreset()">
+      <option value="deepseek">DeepSeek · deepseek-flash（关思考 + 传切片图）</option>
+      <option value="openai">通用 OpenAI 兼容（auto）</option>
+      <option value="ollama">本地 Ollama（http://127.0.0.1:11434/v1）</option>
+      <option value="custom">自定义</option>
+    </select>
+    <label><input type="checkbox" id="llm-enabled" style="width:auto"> 启用大模型报告草稿</label>
+    <div class="row">
+      <div><label>Base URL</label><input id="llm-base-url" placeholder="https://api.deepseek.com"></div>
+      <div><label>模型名称</label><input id="llm-model" placeholder="deepseek-flash"></div>
+    </div>
+    <label>API Key（仅保存在本地用户目录，留空表示保持已保存密钥）</label>
+    <input id="llm-api-key" type="password" autocomplete="off" placeholder="">
+    <div class="row">
+      <div><label>超时（秒）</label><input id="llm-timeout" type="number" min="1" max="600" value="60"></div>
+      <div><label>最多切片图数</label><input id="llm-max-slices" type="number" min="0" max="10" value="3"></div>
+    </div>
+    <div class="row">
+      <div><label>思考模式</label><select id="llm-thinking">
+        <option value="auto">auto（不发送 thinking 字段）</option>
+        <option value="disabled">disabled（关闭思考，推荐）</option>
+        <option value="enabled">enabled（开启思考）</option>
+      </select></div>
+      <div><label>多模态</label><label style="margin-top:10px"><input type="checkbox" id="llm-send-images" checked style="width:auto"> 发送关键切片 PNG</label></div>
+    </div>
+    <button onclick="saveLlmConfig()">保存配置</button>
+    <button class="secondary" onclick="testLlm()">测试连接</button>
+    <button class="secondary" onclick="clearLlmConfig()">清除本地配置</button>
+    <div id="llm-status" class="muted" style="margin-top:8px"></div>
+    </div>
+  </section>
+  <section class="card">
+    <h2>病例推理与报告</h2>
+    <label id="sample-row" style="display:none"><input type="checkbox" id="inf-use-sample" checked style="width:auto">
+      使用示例病例 <span id="inf-sample-name" class="muted"></span></label>
+    <div id="sample-missing-tip" class="hint muted" style="display:none;margin-top:6px"></div>
+    <label>3D NIfTI 文件（.nii / .nii.gz；多通道模型按通道顺序选多个文件，或选 4D 文件，总计 ≤512MB）</label><input id="inf-file" type="file" accept=".nii,.gz" multiple>
+    <button onclick="submitInfer()">上传并推理</button>
+    <progress id="infer-progress" value="0" max="100" style="display:none;width:100%;margin-top:8px"></progress>
+    <div id="infer-progress-text" class="muted" style="display:none"></div>
+    <div class="hint muted">推理完成后在下方「结果与报告」按平面、间隔或病灶面积筛选切片，勾选后手动生成报告草稿。</div>
+  </section>
+  <section class="card" id="job-card" style="display:none">
+    <h2>任务进度</h2>
+    <div id="job">尚未提交任务</div>
+  </section>
+  <section class="card wide" id="result-card" style="display:none">
+    <h2>结果与报告</h2>
+    <div id="result" class="muted">上传病例推理后在此查看掩膜、定量结果与报告草稿</div>
+    <div id="workbench" style="display:none">
+      <div id="visual3d-panel" style="display:none">
+        <h3>3D 分割视图</h3>
+        <div class="v3d-body">
+          <div class="v3d-stage"><canvas id="visual3d-canvas" width="520" height="390" aria-label="分割掩膜 3D 等值面视图"></canvas><div id="visual3d-axis-labels" class="v3d-axis-labels" aria-hidden="true"></div></div>
+          <div class="v3d-side">
+            <label>标签显隐</label>
+            <div id="visual3d-labels"></div>
+            <div id="visual3d-status" class="hint muted"></div>
+          </div>
+        </div>
+      </div>
+      <h3>切片筛选与挑选</h3>
+      <div class="slice-controls">
+        <div><label>解剖平面</label><select id="slice-axis">
+          <option value="axial">轴位 axial（Z）</option>
+          <option value="coronal">冠状 coronal（Y）</option>
+          <option value="sagittal">矢状 sagittal（X）</option>
+        </select></div>
+        <div><label>间隔（层）</label><input id="slice-step" type="number" min="1" value="1"></div>
+        <div><label>最小病灶面积（体素）</label><input id="slice-min-area" type="number" min="0" value="0"></div>
+        <div><label>排序</label><select id="slice-sort">
+          <option value="area" selected>按病灶面积降序</option>
+          <option value="index">按层序</option>
+        </select></div>
+        <div><label>显示模式</label><select id="slice-mode">
+          <option value="overlay">叠加</option>
+          <option value="image">原图</option>
+          <option value="mask">掩膜</option>
+        </select></div>
+        <div class="control-action"><button onclick="loadSlices()">刷新切片墙</button></div>
+      </div>
+      <div id="slice-summary" class="hint muted"></div>
+      <div id="slice-wall" class="slice-wall"></div>
+      <div id="preview-panel" class="preview-panel" style="display:none">
+        <div class="preview-head">
+          <b id="preview-title"></b>
+          <span id="preview-info" class="muted"></span>
+          <label class="inline"><input type="checkbox" id="preview-select" style="width:auto"> 勾选此层送模</label>
+        </div>
+        <div class="preview-body">
+          <div class="preview-stage"><img id="preview-img" alt="切片放大预览"></div>
+          <div class="preview-side">
+            <label>逐层浏览（滑块或箭头）</label>
+            <input id="preview-slider" type="range" min="0" max="0" value="0">
+            <div class="row">
+              <button class="secondary" onclick="stepPreview(-1)">上一层</button>
+              <button class="secondary" onclick="stepPreview(1)">下一层</button>
+            </div>
+            <label>放大窗显示模式</label>
+            <select id="preview-mode" onchange="changeMode(this.value)">
+              <option value="overlay">叠加</option>
+              <option value="image">原图</option>
+              <option value="mask">掩膜</option>
+            </select>
+          </div>
+        </div>
+      </div>
+      <div class="send-bar">
+        <div><label>最多送模张数</label><input id="slice-max-slices" type="number" min="0" max="10" value="3"></div>
+        <div>
+          <div class="row">
+            <div><label>科室模板</label><select id="report-dept" onchange="showTemplatePreview()"></select></div>
+            <div><label>检查类型模板</label><select id="report-exam" onchange="showTemplatePreview()"></select></div>
+          </div>
+          <div id="template-preview" class="hint muted"></div>
+        </div>
+      <div class="send-actions">
+        <div class="row">
+          <div id="slice-selected-count" class="hint muted"></div>
+          <button class="secondary" onclick="selectAllSlices()">全选</button>
+          <button class="secondary" onclick="clearSelectedSlices()">清空</button>
+        </div>
+        <button id="generate-report-btn" onclick="generateReport()">用所选切片生成报告</button>
+        <div id="slice-report-status" class="hint"></div>
+      </div>
+      </div>
+    </div>
+    <div id="report-area" style="display:none"></div>
+    <div id="download-bar" class="links" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)"></div>
+  </section>
+</main>
+<script src="/static/common.js"></script>
+<script src="/static/visual3d.js"></script>
+<script>
+let latestState = null;
+let currentRunId = null;
+let sampleIndex = null;
+let bootstrapTimer = null;
+let bootstrapPolls = 0;
+let bootstrapLast = {bytes: 0, ts: 0};
+let templateCatalog = {departments:[], exams:[], default:{department_id:'general', exam_id:'general_segmentation'}};
+let sliceState = {
+  axis: 'axial', step: 1, minArea: 0, sort: 'area', mode: 'overlay',
+  depth: 0, peakIndex: -1, items: [], areaByKey: {},
+  selected: new Map(), previewAxis: 'axial', previewIndex: 0,
+};
+
+async function refreshState(){
+  const s = await api('/api/state');
+  latestState = s;
+  const l = s.llm;
+  $('notice').textContent = s.disclaimer + '  大模型报告：' + (l.enabled ? '已启用（' + l.model + (l.has_api_key ? ' · 密钥 ' + l.api_key_masked : ' · 未设密钥') + ' · 来源 ' + l.config_source + '）' : '未启用（仅输出定量结果）');
+  $('llm-enabled').checked = l.enabled;
+  $('llm-base-url').value = l.base_url || '';
+  $('llm-model').value = l.model || '';
+  $('llm-timeout').value = l.timeout;
+  $('llm-max-slices').value = l.max_slices;
+  if(document.activeElement !== $('slice-max-slices')) $('slice-max-slices').value = l.max_slices;
+  $('llm-thinking').value = l.thinking || 'auto';
+  $('llm-send-images').checked = l.send_images;
+  $('llm-api-key').value = '';
+  $('llm-api-key').placeholder = l.has_api_key ? '已保存 ' + l.api_key_masked + '（来源 ' + l.api_key_source + '，留空保持不变）' : '输入 API Key（本地模型可留空）';
+  $('llm-meta').textContent = '凭据本地保存于 ' + l.user_config_path + '，不会上传到代码仓库，也不会在接口中返回明文。';
+  $('llm-summary').textContent = l.enabled
+    ? '已启用 ' + (l.model || '') + (l.has_api_key ? '（密钥 ' + l.api_key_masked + '）' : '（未设密钥）') + ' · 仅生成报告草稿时使用'
+    : '未启用：推理与定量结果不受影响；仅生成报告草稿时需要配置';
+  const ms = Object.keys(latestModels(s.models)).sort();
+  const prevModel = $('inf-model').value;
+  $('inf-model').innerHTML = ms.length ? ms.map(x => `<option>${esc(x)}</option>`).join('') : '<option value="" disabled>暂无可用模型</option>';
+  // 保持用户已选模型；否则默认选推荐的海马体模型，再退回字母序第一个
+  $('inf-model').value = ms.includes(prevModel) ? prevModel
+    : (ms.includes('hippocampus-nnunet') ? 'hippocampus-nnunet' : (ms[0] || ''));
+  const tip = $('model-empty-tip');
+  if(tip) tip.style.display = ms.length ? 'none' : 'block';
+  showModelMeta();
+  updateSampleRow();
+  if(currentRunId) updateSelectionUI();
+  await loadTemplates();
+}
+
+/* 首次启动自动准备：下载预训练模型与示例病例，轮询进度直至 running 结束。 */
+function fmtMB(n){ return (Number(n || 0) / 1048576).toFixed(1); }
+async function refreshBootstrap(){
+  let b;
+  try{ b = await api('/api/bootstrap'); }catch(e){ return; }
+  const card = $('bootstrap-card'), body = $('bootstrap-body');
+  if(b.status === 'running'){
+    const pct = b.total_bytes ? Math.min(100, Math.round(b.downloaded_bytes / b.total_bytes * 100)) : 0;
+    const now = Date.now();
+    const speed = bootstrapLast.ts ? Math.max(0, (b.downloaded_bytes - bootstrapLast.bytes) / ((now - bootstrapLast.ts) / 1000)) : 0;
+    bootstrapLast = {bytes: b.downloaded_bytes, ts: now};
+    body.innerHTML = `
+      <div><b>${esc(b.stage || '下载中…')}</b></div>
+      <progress value="${pct}" max="100" style="width:100%;margin-top:8px"></progress>
+      <div class="hint muted" style="margin-top:4px">${fmtMB(b.downloaded_bytes)} / ${fmtMB(b.total_bytes)} MB（${pct}%）${speed > 0 ? ' · ' + fmtMB(speed) + ' MB/s' : ''} · 已导入模型 ${b.models_done}/${b.models_total}${b.current_file ? ' · 当前文件 ' + esc(b.current_file) : ''}</div>`;
+    card.style.display = 'block';
+    refreshState().catch(() => {});
+    // 下载期间定期刷新样例索引，让已就绪的示例病例尽早出现
+    if(++bootstrapPolls % 4 === 0) loadSamples(true);
+    clearTimeout(bootstrapTimer);
+    bootstrapTimer = setTimeout(refreshBootstrap, 1500);
+  } else if(b.status === 'failed'){
+    body.innerHTML = `
+      <div><b>示例资源自动下载失败</b></div>
+      <pre>${esc(b.error || '未知错误')}</pre>
+      <div class="hint muted">检查服务器网络后可重试；也可以按 README「预训练模型与示例数据」手动下载导入。</div>
+      <button style="margin-top:8px" onclick="retryBootstrap()">重试自动下载</button>`;
+    card.style.display = 'block';
+  } else {
+    card.style.display = 'none';
+    clearTimeout(bootstrapTimer);
+    bootstrapPolls = 0;
+    // 下载完成后强制刷新样例索引，避免使用初次加载时的空缓存
+    if(b.status === 'done'){ sampleIndex = null; loadSamples(true); refreshState().catch(() => {}); }
+  }
+}
+async function retryBootstrap(){
+  clearTimeout(bootstrapTimer);
+  try{
+    await api('/api/bootstrap/retry', {method:'POST'});
+    refreshBootstrap();
+  }catch(e){ toast('重试失败: ' + e.message); }
+}
+
+/* 示例病例：模型 → 默认病例映射（服务端 data/samples/）；planned 为预置示例计划覆盖的模型。 */
+let samplePlanned = [];
+async function loadSamples(force){
+  if(sampleIndex && !force){ updateSampleRow(); return; }
+  try{
+    const data = await api('/api/samples');
+    sampleIndex = data.samples || {};
+    samplePlanned = data.planned || [];
+  }
+  catch(e){ if(!sampleIndex) sampleIndex = {}; }
+  updateSampleRow();
+}
+function updateSampleRow(){
+  const row = $('sample-row');
+  if(!row || !latestState) return;
+  const model = $('inf-model').value;
+  const files = (sampleIndex || {})[model] || [];
+  const tip = $('sample-missing-tip');
+  if(files.length){
+    const base = files.length > 1 ? files[0].replace(/_\d{3}\.nii(\.gz)?$/, '') : files[0];
+    $('inf-sample-name').textContent = files.length > 1 ? `${base}（${files.length} 个通道文件）` : base;
+    row.style.display = 'block';
+    $('inf-use-sample').checked = true;
+    if(tip) tip.style.display = 'none';
+  } else {
+    row.style.display = 'none';
+    $('inf-use-sample').checked = false;
+    if(tip){
+      tip.style.display = 'block';
+      tip.innerHTML = (samplePlanned || []).includes(model)
+        ? '该模型暂无示例病例：<button class="secondary" style="margin:4px 0" onclick="retryBootstrap()">下载示例数据</button>，完成后即可一键试跑；也可以直接上传本地 NIfTI 文件。'
+        : '该模型暂无示例病例（预置示例仅覆盖官方发布模型），请上传本地 NIfTI 文件。';
+    }
+  }
+}
+
+function showModelMeta(){
+  if(!latestState) return;
+  const m = latestModels(latestState.models)[$('inf-model').value];
+  $('model-meta').textContent = m ? `后端 ${m.backend} · 训练数据集 ${m.dataset} · folds=${m.folds.join(',')}` : '';
+}
+
+function toggleLlmBody(){
+  const body = $('llm-body'), btn = $('llm-toggle-btn');
+  const open = body.style.display === 'none';
+  body.style.display = open ? 'block' : 'none';
+  btn.textContent = open ? '收起配置' : '展开配置';
+}
+
+function llmPayload(){
+  const p = {
+    enabled: $('llm-enabled').checked,
+    base_url: $('llm-base-url').value.trim(),
+    model: $('llm-model').value.trim(),
+    timeout: Number($('llm-timeout').value),
+    max_slices: Number($('llm-max-slices').value),
+    send_images: $('llm-send-images').checked,
+    thinking: $('llm-thinking').value,
+  };
+  const key = $('llm-api-key').value.trim();
+  if(key) p.api_key = key;
+  return p;
+}
+function applyPreset(){
+  const v = $('llm-preset').value;
+  if(v==='deepseek'){ $('llm-base-url').value='https://api.deepseek.com'; $('llm-model').value='deepseek-flash'; $('llm-thinking').value='disabled'; $('llm-send-images').checked=true; }
+  else if(v==='openai'){ $('llm-base-url').value='https://api.openai.com/v1'; $('llm-model').value='gpt-4o-mini'; $('llm-thinking').value='auto'; }
+  else if(v==='ollama'){ $('llm-base-url').value='http://127.0.0.1:11434/v1'; $('llm-model').value='qwen2.5vl:7b'; $('llm-thinking').value='auto'; }
+}
+async function saveLlmConfig(){
+  try{
+    await api('/api/llm/config',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(llmPayload())});
+    await refreshState();
+    $('llm-status').textContent='配置已保存到本地，重启后自动生效。';
+  }catch(e){ $('llm-status').textContent='保存失败: '+e.message; }
+}
+async function testLlm(){
+  $('llm-status').textContent='正在测试连接…';
+  try{
+    const r = await api('/api/llm/test',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(llmPayload())});
+    $('llm-status').textContent='连接成功（'+r.model+'）：'+r.reply;
+  }catch(e){ $('llm-status').textContent='连接失败: '+e.message; }
+}
+async function clearLlmConfig(){
+  if(!confirm('清除本地保存的大模型配置与密钥？')) return;
+  try{
+    await api('/api/llm/config',{method:'DELETE'});
+    await refreshState();
+    $('llm-status').textContent='本地配置已清除。';
+  }catch(e){ $('llm-status').textContent='清除失败: '+e.message; }
+}
+
+function submitInfer(){
+  const model = $('inf-model').value;
+  const m = latestModels(latestState.models)[model];
+  if(!m){toast('暂无可用模型：请等待示例资源准备完成，或手动导入（见 README「预训练模型与示例数据」）');return;}
+  const useSample = $('sample-row').style.display !== 'none' && $('inf-use-sample').checked;
+  const files = Array.from($('inf-file').files || []);
+  if(!useSample && !files.length){toast('请选择 NIfTI 文件，或勾选使用示例病例');return;}
+  const f = new FormData();
+  if(useSample){
+    f.append('sample', model);
+    $('infer-progress').style.display = 'none'; $('infer-progress-text').style.display = 'none';
+  } else {
+    files.forEach(file => f.append('file', file));
+    const bar = $('infer-progress'), label = $('infer-progress-text');
+    bar.style.display = 'block'; label.style.display = 'block'; bar.value = 0;
+    label.textContent = '上传中 0%';
+  }
+  f.append('model', model); f.append('version', m.version);
+  $('job-card').style.display = 'block';
+  if(useSample){
+    startJob('/api/infer', f, $('job'), j => { if(j.status !== 'running') showResult(j.job); });
+    return;
+  }
+  const bar = $('infer-progress'), label = $('infer-progress-text');
+  const xhr = new XMLHttpRequest();
+  xhr.open('POST', withToken('/api/infer'));
+  xhr.upload.onprogress = e => {
+    if(e.lengthComputable){
+      const pct = Math.round(e.loaded / e.total * 100);
+      bar.value = pct; label.textContent = `上传中 ${pct}%`;
+    }
+  };
+  xhr.onload = () => {
+    bar.style.display = 'none'; label.style.display = 'none';
+    if(xhr.status === 401){ showAuthOverlay(); return; }
+    let job;
+    try{ job = JSON.parse(xhr.responseText); }
+    catch(e){ toast('上传失败：' + (xhr.statusText || xhr.status)); return; }
+    if(!xhr.ok){ toast(job.detail || ('上传失败：HTTP ' + xhr.status)); return; }
+    watchJob(job, $('job'), j => { if(j.status !== 'running') showResult(j.job); });
+  };
+  xhr.onerror = () => { bar.style.display = 'none'; label.style.display = 'none'; toast('上传失败：网络错误'); };
+  xhr.send(f);
+}
+
+const sliceKey = (axis, index) => `${axis}:${index}`;
+const sliceBase = () => '/api/runs/' + encodeURIComponent(currentRunId) + '/';
+const sliceImgUrl = (axis, index, mode, target) =>
+  `${sliceBase()}slice-image/${axis}/${index}?mode=${mode}&target=${target}`;
+
+async function showResult(runId){
+  currentRunId = runId;
+  $('result-card').style.display = 'block';
+  const base = sliceBase();
+  let meta; try{ meta = await api(base + 'meta.json'); }catch(e){ return; }
+  if(meta.task !== 'infer' || meta.status !== 'done'){
+    $('result').innerHTML = '<pre>' + esc(JSON.stringify(meta, null, 2)) + '</pre>';
+    $('workbench').style.display = 'none'; $('report-area').style.display = 'none';
+    $('download-bar').style.display = 'none'; $('visual3d-panel').style.display = 'none';
+    toast('任务未完成：' + meta.status + (meta.error ? ' · ' + meta.error : ''));
+    scrollToResults();
+    return;
+  }
+  const q = await api(base + 'quant.json');
+  const rp = await api(base + 'report.json').catch(() => ({status:'none', findings:[], disclaimer:q.disclaimer}));
+  const statRows = q.labels.map(l => `<tr><td>${esc(l.name)} (${l.label})</td><td>${l.voxels}</td><td>${l.volume_ml} mL</td><td>${(l.volume_ratio*100).toFixed(2)}%</td><td>${l.components}</td></tr>`).join('');
+  $('result').className = '';
+  $('result').innerHTML = `
+    <b>病例 ${esc(q.case_id)} · 模型 ${esc(q.model.name)}/${esc(q.model.version)}</b>
+    <p class="muted">形状 ${q.shape.join('×')} · 体素间距 ${q.spacing_mm.join('×')} mm · 前景总体积 ${q.total_foreground_volume_ml} mL</p>
+    <table><tr><th>标签</th><th>体素</th><th>体积</th><th>占比</th><th>连通域</th></tr>${statRows}</table>`;
+  $('workbench').style.display = 'block';
+  $('download-bar').style.display = 'block';
+  $('report-area').style.display = 'block';
+  sliceState.selected.clear();
+  sliceState.axis = $('slice-axis').value;
+  const axisDepth = {axial:q.shape[2], coronal:q.shape[1], sagittal:q.shape[0]};
+  sliceState.step = Math.max(1, Math.ceil(axisDepth[sliceState.axis] / 36));
+  sliceState.minArea = 0;
+  sliceState.sort = 'area';
+  sliceState.mode = 'overlay';
+  $('slice-step').value = sliceState.step;
+  $('slice-min-area').value = 0;
+  $('slice-sort').value = 'area';
+  $('slice-mode').value = 'overlay';
+  $('preview-mode').value = 'overlay';
+  $('preview-panel').style.display = 'none';
+  $('slice-report-status').textContent = '';
+  renderReport(rp);
+  await loadSlices();
+  showVisual3d(currentRunId);
+  toast('推理完成：' + q.case_id + '（' + (q.model.name) + '）');
+  scrollToResults();
+}
+
+function scrollToResults(){
+  $('result-card').scrollIntoView({behavior: 'smooth', block: 'start'});
+}
+
+function renderDownloadBar(hasReport){
+  const base = withToken(sliceBase());
+  $('download-bar').innerHTML = `<b>下载结果</b>　
+    <a href="${base}mask.nii.gz" download>下载掩膜 mask.nii.gz</a>
+    <a href="${base}quant.json" download>定量 quant.json</a>
+    <a href="${base}report.json" download>报告 report.json</a>
+    ${hasReport ? `<a href="${withToken(base + 'report.pdf')}" download>报告 PDF report.pdf</a>` : ''}
+    <button class="secondary" style="margin-top:0;padding:4px 10px" onclick="downloadSelectedSlices()">导出所选切片 ZIP</button>`;
+}
+
+function downloadSelectedSlices(){
+  if(!currentRunId) return;
+  if(!sliceState.selected.size){ toast('请先勾选至少一张切片'); return; }
+  const keys = Array.from(sliceState.selected.keys()).join(',');
+  location.href = withToken(`${sliceBase()}selected-slices.zip?keys=${encodeURIComponent(keys)}`);
+}
+
+function renderReport(rp){
+  renderDownloadBar(rp.status !== 'none');
+  const status = rp.status === 'generated' ? 'done' : (rp.status === 'none' ? 'running' : rp.status);
+  const label = rp.status === 'none' ? '待生成（请在上方勾选切片）' : esc(rp.status);
+  const sent = (rp.selected_slices || []).map(s => `${s.axis} #${s.index}`).join('、');
+  const tmpl = rp.template ? `模板：${esc(rp.template.name)}（v${esc(rp.template.version)}）` : '';
+  let sectionsHtml = '';
+  if(rp.sections && rp.sections.length){
+    sectionsHtml = rp.sections.map(s => {
+      const lines = (s.key === 'findings' ? s.content.split('\n').filter(Boolean).map(x => '• ' + esc(x)) : [esc(s.content)]).join('<br>');
+      return `<p><b>${esc(s.title)}</b><br>${lines}</p>`;
+    }).join('');
+  }else{
+    sectionsHtml = (rp.findings && rp.findings.length?`<p><b>所见</b><br>${rp.findings.map(esc).join('<br>')}</p>`:'')
+      + (rp.impression?`<p><b>印象</b><br>${esc(rp.impression)}</p>`:'')
+      + (rp.recommendation?`<p><b>建议</b><br>${esc(rp.recommendation)}</p>`:'')
+      + (rp.uncertainty?`<p><b>不确定性</b><br>${esc(rp.uncertainty)}</p>`:'');
+  }
+  $('report-area').innerHTML = `
+    <b>报告草稿</b> <span class="pill status-${status}">${label}</span>
+    ${tmpl ? `<p class="muted">${tmpl}</p>` : ''}
+    ${sent ? `<p class="muted">本次送模切片：${esc(sent)}</p>` : ''}
+    ${rp.error?'<pre>'+esc(rp.error)+'</pre>':''}
+    ${sectionsHtml}
+    <p class="muted">${esc(rp.disclaimer || '')}</p>`;
+}
+
+async function loadSlices(){
+  if(!currentRunId) return;
+  sliceState.axis = $('slice-axis').value;
+  sliceState.step = Math.max(1, Number($('slice-step').value) || 1);
+  sliceState.minArea = Math.max(0, Number($('slice-min-area').value) || 0);
+  sliceState.sort = $('slice-sort').value;
+  sliceState.mode = $('slice-mode').value;
+  $('preview-mode').value = sliceState.mode;
+  const qs = new URLSearchParams({axis:sliceState.axis, step:sliceState.step,
+    min_area:sliceState.minArea, sort:sliceState.sort, limit:36, mode:sliceState.mode});
+  try{
+    const data = await api(`${sliceBase()}slices?${qs}`);
+    sliceState.depth = data.depth;
+    sliceState.peakIndex = data.peak_index;
+    sliceState.items = data.items;
+    data.items.forEach(s => { sliceState.areaByKey[sliceKey(s.axis, s.index)] = s.foreground_voxels; });
+    $('slice-summary').textContent = `该平面共 ${data.depth} 层 · 满足条件 ${data.total} 层 · 当前显示 ${data.items.length} 张（上限 36）`
+      + (data.peak_index >= 0 ? ` · 病灶峰值层 #${data.peak_index}（橙框高亮）` : '');
+    $('slice-wall').innerHTML = data.items.length ? data.items.map(s => {
+      const k = sliceKey(s.axis, s.index);
+      const checked = sliceState.selected.has(k);
+      const cls = 'slice-card' + (s.is_peak ? ' peak' : '') + (checked ? ' selected' : '');
+      return `<div class="${cls}">
+        <div class="slice-card-top">
+          <label class="inline"><input type="checkbox" data-key="${esc(k)}" ${checked?'checked':''} onchange="toggleSelection('${esc(k)}', this.checked, this)"> #${s.index}</label>
+          ${s.is_peak?'<span class="badge-peak">峰值</span>':''}
+        </div>
+        <img class="wall-thumb" src="${withToken(sliceImgUrl(s.axis, s.index, s.mode, 256))}" loading="lazy" onclick="openPreview('${s.axis}', ${s.index})" alt="${esc(s.axis)} #${s.index}">
+        <div class="slice-card-meta">${s.foreground_voxels} vox · ${s.coordinate_mm} mm · ${(s.area_ratio*100).toFixed(1)}%</div>
+      </div>`;
+    }).join('') : '<div class="muted">当前筛选条件下无切片，请调小间隔或降低病灶面积阈值。</div>';
+    updateSelectionUI();
+  }catch(e){
+    $('slice-summary').textContent = '切片加载失败: ' + e.message;
+  }
+}
+
+function changeMode(mode){
+  sliceState.mode = mode;
+  $('slice-mode').value = mode;
+  $('preview-mode').value = mode;
+  loadSlices();
+  if($('preview-panel').style.display !== 'none') updatePreview();
+}
+
+function openPreview(axis, index){
+  sliceState.previewAxis = axis;
+  sliceState.previewIndex = index;
+  $('preview-panel').style.display = 'block';
+  $('preview-slider').max = String(Math.max(0, sliceState.depth - 1));
+  $('preview-slider').value = String(index);
+  updatePreview();
+}
+
+function stepPreview(delta){
+  const next = Math.max(0, Math.min(sliceState.depth - 1, sliceState.previewIndex + delta));
+  if(next !== sliceState.previewIndex){ openPreview(sliceState.previewAxis, next); }
+}
+
+function updatePreview(){
+  const axis = sliceState.previewAxis, index = sliceState.previewIndex;
+  $('preview-title').textContent = `${axis} #${index}`;
+  const area = sliceState.areaByKey[sliceKey(axis, index)];
+  const peak = index === sliceState.peakIndex ? ' · 病灶峰值层' : '';
+  $('preview-info').textContent = (area === undefined ? '' : ` 病灶面积 ${area} vox`) + peak;
+  $('preview-img').src = withToken(sliceImgUrl(axis, index, sliceState.mode, 512));
+  $('preview-select').checked = sliceState.selected.has(sliceKey(axis, index));
+  $('preview-slider').value = String(index);
+}
+
+function toggleSelection(key, checked, el){
+  const limit = Math.max(0, Number($('slice-max-slices').value) || 0);
+  if(checked && !sliceState.selected.has(key)){
+    if(sliceState.selected.size >= limit){
+      $('slice-report-status').textContent = `最多只能勾选 ${limit} 张，请先在「最多送模张数」调大上限或取消已选切片。`;
+      if(el) el.checked = false;
+      updateSelectionUI();
+      return;
+    }
+    const [axis, idx] = key.split(':');
+    sliceState.selected.set(key, {axis, index: Number(idx)});
+  } else if(!checked){
+    sliceState.selected.delete(key);
+  }
+  $('slice-report-status').textContent = '';
+  const card = document.querySelector(`.slice-card input[data-key="${CSS.escape(key)}"]`);
+  if(card) card.checked = sliceState.selected.has(key);
+  const wallCard = card && card.closest('.slice-card');
+  if(wallCard) wallCard.classList.toggle('selected', sliceState.selected.has(key));
+  if($('preview-panel').style.display !== 'none' && sliceKey(sliceState.previewAxis, sliceState.previewIndex) === key){
+    $('preview-select').checked = sliceState.selected.has(key);
+  }
+  updateSelectionUI();
+}
+
+function updateSelectionUI(){
+  const limit = Math.max(0, Number($('slice-max-slices').value) || 0);
+  const n = sliceState.selected.size;
+  const over = n > limit;
+  $('slice-selected-count').textContent = `已选 ${n} 张 / 上限 ${limit} 张` + (over ? '（超过上限，请取消部分勾选或调大上限）' : '');
+  $('slice-selected-count').className = 'hint ' + (over ? 'warn-text' : 'muted');
+  const llmOff = !latestState || !latestState.llm.enabled;
+  if(llmOff){
+    $('slice-report-status').textContent = '大模型未启用：在上方「大模型配置」中启用后再生成报告草稿（推理与定量不受影响）。';
+  } else if($('slice-report-status').textContent.startsWith('大模型未启用')){
+    $('slice-report-status').textContent = '';
+  }
+  $('generate-report-btn').disabled = over || llmOff;
+}
+
+function selectAllSlices(){
+  const limit = Math.max(0, Number($('slice-max-slices').value) || 0);
+  for(const s of sliceState.items){
+    if(sliceState.selected.size >= limit){
+      $('slice-report-status').textContent = `已达上限 ${limit} 张，仅勾选了前 ${limit} 张；可在「最多送模张数」调大上限。`;
+      break;
+    }
+    const k = sliceKey(s.axis, s.index);
+    if(!sliceState.selected.has(k)) sliceState.selected.set(k, {axis: s.axis, index: s.index});
+  }
+  syncSelectionChecks();
+  updateSelectionUI();
+}
+
+function clearSelectedSlices(){
+  sliceState.selected.clear();
+  syncSelectionChecks();
+  $('slice-report-status').textContent = '';
+  updateSelectionUI();
+}
+
+function syncSelectionChecks(){
+  document.querySelectorAll('.slice-card input[data-key]').forEach(el => {
+    const on = sliceState.selected.has(el.dataset.key);
+    el.checked = on;
+    const card = el.closest('.slice-card');
+    if(card) card.classList.toggle('selected', on);
+  });
+  if($('preview-panel').style.display !== 'none'){
+    $('preview-select').checked = sliceState.selected.has(sliceKey(sliceState.previewAxis, sliceState.previewIndex));
+  }
+}
+
+async function generateReport(){
+  if(!currentRunId) return;
+  const limit = Math.max(0, Number($('slice-max-slices').value) || 0);
+  if(sliceState.selected.size > limit){ $('slice-report-status').textContent = '勾选张数超过上限，请先调整。'; return; }
+  $('slice-report-status').textContent = '正在生成报告草稿…';
+  try{
+    if(latestState && Number(latestState.llm.max_slices) !== limit){
+      await api('/api/llm/config',{method:'PUT',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({max_slices:limit})});
+      await refreshState();
+    }
+    const rp = await api(`${sliceBase()}report`,{method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({slices:Array.from(sliceState.selected.values()),
+        department_id:$('report-dept').value, exam_id:$('report-exam').value})});
+    renderReport(rp);
+    $('slice-report-status').textContent = rp.status === 'generated'
+      ? `报告已生成（送模 ${(rp.selected_slices||[]).length} 张切片）`
+      : '报告状态：' + rp.status + (rp.error ? ' · ' + rp.error : '');
+  }catch(e){
+    $('slice-report-status').textContent = '生成失败: ' + e.message;
+  }
+}
+
+async function loadTemplates(){
+  try{
+    const c = await api('/api/templates');
+    templateCatalog = c;
+    const prevDept = $('report-dept').value, prevExam = $('report-exam').value;
+    const fill = (el, items, prev, def) => {
+      el.innerHTML = items.map(t => `<option value="${esc(t.id)}">${esc(t.name)} (${esc(t.version)})${t.builtin?' · 内置':''}</option>`).join('');
+      el.value = items.some(t=>t.id===prev) ? prev : (items.some(t=>t.id===def) ? def : (items[0]?.id || ''));
+    };
+    fill($('report-dept'), c.departments, prevDept, c.default.department_id);
+    fill($('report-exam'), c.exams, prevExam, c.default.exam_id);
+    showTemplatePreview();
+  }catch(e){ $('template-preview').textContent = '模板加载失败: ' + e.message; }
+}
+
+function showTemplatePreview(){
+  const dept = (templateCatalog.departments||[]).find(t=>t.id===$('report-dept').value);
+  const exam = (templateCatalog.exams||[]).find(t=>t.id===$('report-exam').value);
+  $('template-preview').textContent = (dept && exam)
+    ? `组合：${dept.name} · ${exam.name}（v${dept.version}/${exam.version}）· 输出字段：${exam.fields.map(f=>f.title+(f.required?'*':'')).join('、')}（可在「报告模板管理」页编辑）`
+    : '';
+}
+
+$('slice-axis').addEventListener('change', loadSlices);
+$('slice-mode').addEventListener('change', () => changeMode($('slice-mode').value));
+$('preview-slider').addEventListener('input', e => openPreview(sliceState.previewAxis, Number(e.target.value)));
+$('preview-select').addEventListener('change', e => toggleSelection(sliceKey(sliceState.previewAxis, sliceState.previewIndex), e.target.checked, e.target));
+$('slice-max-slices').addEventListener('input', updateSelectionUI);
+$('inf-model').addEventListener('change', () => { showModelMeta(); updateSampleRow(); });
+loadSamples();
+refreshBootstrap();
+refreshState().catch(e => $('notice').textContent = '初始化失败: ' + e.message);
+</script>
+</body>
+</html>

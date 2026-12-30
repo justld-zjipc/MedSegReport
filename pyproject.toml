@@ -1,0 +1,52 @@
+[project]
+name = "medsegreport"
+version = "0.1.0"
+description = "3D medical image segmentation with multimodal LLM diagnostic report drafting"
+readme = "README.md"
+license = {text = "Apache-2.0"}
+authors = [{name = "MedSegReport Contributors"}]
+requires-python = ">=3.12"
+classifiers = [
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Medical Science Apps.",
+]
+dependencies = [
+    "torch>=2.2",
+    "nnunetv2==2.9.2",
+    "nibabel>=5.0",
+    "SimpleITK>=2.3",
+    "numpy>=1.26",
+    "scipy>=1.11",
+    "scikit-image>=0.24",
+    "pillow>=10.0",
+    "reportlab>=4.0",
+    "pydantic>=2.7,<3",
+    "PyYAML>=6,<7",
+    "fastapi>=0.110",
+    "uvicorn>=0.29",
+    "httpx>=0.27",
+    "python-multipart>=0.0.9",
+]
+
+[project.optional-dependencies]
+dev = ["ruff>=0.5"]
+modelscope = ["modelscope>=1.15"]
+
+[project.scripts]
+medsegreport = "medsegreport.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["medsegreport*"]
+
+[tool.setuptools.package-data]
+medsegreport = ["static/*"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+# B008: FastAPI 依赖注入要求在参数默认值调用 Body()/File()
+ignore = ["E501", "B008"]

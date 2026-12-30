@@ -1,0 +1,50 @@
+{
+  "id": "prostate_mri",
+  "name": "前列腺 MRI 分区病灶诊断",
+  "version": "1.1",
+  "scope": "适用于 T2/ADC 双通道前列腺 MRI 及外周带（PZ）、移行带（TZ）分区分割的影像诊断意见与鉴别诊断草稿。",
+  "fields": [
+    {
+      "key": "findings",
+      "title": "影像所见",
+      "required": true,
+      "hint": "客观描述 PZ 与 TZ 分区的形态、边界、T2 信号与 ADC 弥散表现，逐条陈述。"
+    },
+    {
+      "key": "zonal_summary",
+      "title": "分区定量",
+      "required": false,
+      "hint": "按 PZ/TZ 标签汇总体积、占比与空间分布，说明各分区相对关系。"
+    },
+    {
+      "key": "reference_comparison",
+      "title": "参考与对照",
+      "required": false,
+      "hint": "说明给定数据是否提供正常参考范围、对侧或既往检查对照；如有则作对照描述，如无则明确说明缺乏对照，不得臆造参考值。"
+    },
+    {
+      "key": "diagnosis",
+      "title": "诊断意见",
+      "required": true,
+      "hint": "基于分区形态与定量给出前列腺影像诊断倾向，表述为辅助诊断意见，避免确定性临床诊断。"
+    },
+    {
+      "key": "differential",
+      "title": "鉴别诊断",
+      "required": true,
+      "hint": "列出前列腺癌、良性增生、炎症或局灶性信号异常等需鉴别方向，并简述支持与不支持点。上述方向仅作提示，须依据给定影像与定量证据取舍，不得罗列证据未支持的病种，证据不足时明确说明无法鉴别。"
+    },
+    {
+      "key": "basis",
+      "title": "诊断依据",
+      "required": true,
+      "hint": "逐条对应分区影像所见与体积/占比定量说明诊断倾向的理由。"
+    },
+    {
+      "key": "uncertainty",
+      "title": "不确定性与复核建议",
+      "required": false,
+      "hint": "说明无 PSA/病理、分割边界或层面选择带来的不确定性，并给出医师复核重点。"
+    }
+  ]
+}

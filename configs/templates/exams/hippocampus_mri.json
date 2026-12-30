@@ -1,0 +1,50 @@
+{
+  "id": "hippocampus_mri",
+  "name": "海马体 MRI 病灶诊断",
+  "version": "2.1",
+  "scope": "适用于海马体及前后分部（如 Anterior / Posterior）的 3D MRI 病灶诊断意见与鉴别诊断草稿。",
+  "fields": [
+    {
+      "key": "findings",
+      "title": "影像所见",
+      "required": true,
+      "hint": "按标签描述海马体各分部的侧别、前后位置、形态、体积与占比，逐条陈述。"
+    },
+    {
+      "key": "laterality",
+      "title": "侧别与分部",
+      "required": false,
+      "hint": "仅依据给定定量与切片描述左右侧别与前后分部的相对关系，不臆测对称性结论。"
+    },
+    {
+      "key": "reference_comparison",
+      "title": "参考与对照",
+      "required": false,
+      "hint": "说明给定数据是否提供正常参考范围、对侧或既往检查对照；如有则作对照描述，如无则明确说明缺乏对照，不得臆造参考值。"
+    },
+    {
+      "key": "diagnosis",
+      "title": "诊断意见",
+      "required": true,
+      "hint": "基于海马体形态与定量给出影像诊断倾向，表述为辅助诊断意见。"
+    },
+    {
+      "key": "differential",
+      "title": "鉴别诊断",
+      "required": true,
+      "hint": "列出海马体相关需鉴别疾病（如萎缩、硬化、占位等）并说明支持与不支持点。上述方向仅作提示，须依据给定影像与定量证据取舍，不得罗列证据未支持的病种，证据不足时明确说明无法鉴别。"
+    },
+    {
+      "key": "basis",
+      "title": "诊断依据",
+      "required": true,
+      "hint": "逐条对应影像所见、体积/占比与切片位置说明诊断倾向的理由。"
+    },
+    {
+      "key": "uncertainty",
+      "title": "不确定性与复核建议",
+      "required": false,
+      "hint": "说明单病例、层面选择或边界灰度带来的不确定性，并给出医师复核重点。"
+    }
+  ]
+}

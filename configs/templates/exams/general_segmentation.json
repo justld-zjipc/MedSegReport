@@ -1,0 +1,50 @@
+{
+  "id": "general_segmentation",
+  "name": "通用病灶影像诊断",
+  "version": "2.1",
+  "scope": "适用于单模态 3D 病灶分割的影像诊断意见与鉴别诊断草稿，定量结果作为诊断依据。",
+  "fields": [
+    {
+      "key": "findings",
+      "title": "影像所见",
+      "required": true,
+      "hint": "客观描述分割病灶的位置、形态、边界、体积、占比与连通域等影像表现，逐条陈述。"
+    },
+    {
+      "key": "lesion_summary",
+      "title": "病灶定量",
+      "required": false,
+      "hint": "按标签汇总体积、占比与空间分布，作为诊断依据。"
+    },
+    {
+      "key": "reference_comparison",
+      "title": "参考与对照",
+      "required": false,
+      "hint": "说明给定数据是否提供正常参考范围、对侧或既往检查对照；如有则作对照描述，如无则明确说明缺乏对照，不得臆造参考值。"
+    },
+    {
+      "key": "diagnosis",
+      "title": "诊断意见",
+      "required": true,
+      "hint": "基于影像与定量给出最可能的影像诊断倾向，表述为辅助诊断意见，避免确定性临床诊断。"
+    },
+    {
+      "key": "differential",
+      "title": "鉴别诊断",
+      "required": true,
+      "hint": "列出需要鉴别的疾病或影像表现，并简述支持与不支持点。上述方向仅作提示，须依据给定影像与定量证据取舍，不得罗列证据未支持的病种，证据不足时明确说明无法鉴别。"
+    },
+    {
+      "key": "basis",
+      "title": "诊断依据",
+      "required": true,
+      "hint": "逐条对应影像所见与定量指标说明诊断倾向的理由。"
+    },
+    {
+      "key": "uncertainty",
+      "title": "不确定性与复核建议",
+      "required": false,
+      "hint": "说明无病史/实验室检查、分割边界或层面选择带来的不确定性，并给出医师复核重点。"
+    }
+  ]
+}

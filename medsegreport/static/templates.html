@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MedSegReport · 报告模板管理</title>
+<link rel="stylesheet" href="/static/common.css">
+</head>
+<body>
+<header>
+  <h1>MedSegReport · 报告模板管理</h1>
+  <nav><a href="/">推理工作台</a><a class="active" href="/templates">报告模板管理</a></nav>
+  <span>科研演示 · 单机单任务</span>
+</header>
+<div class="notice" id="notice">加载中…</div>
+<main>
+  <section class="card wide">
+    <h2>报告模板管理</h2>
+    <div class="muted hint">科室模板定义疾病谱、角色与诊断风格，检查类型模板定义输出字段与必填项，生成诊断报告时由医生组合选择。内置模板只读；自定义模板保存在用户私有目录，支持导入/导出 JSON 共享。全局免责声明与人工复核约束由系统强制保留，模板不可覆盖。</div>
+    <div class="row" style="margin-top:10px">
+      <div>
+        <h3>科室模板</h3>
+        <div id="dept-list" class="tpl-list"></div>
+        <button class="secondary" onclick="newTemplate('departments')">新建科室模板</button>
+      </div>
+      <div>
+        <h3>检查类型模板</h3>
+        <div id="exam-list" class="tpl-list"></div>
+        <button class="secondary" onclick="newTemplate('exams')">新建检查类型模板</button>
+      </div>
+    </div>
+    <div id="tpl-editor" style="display:none;margin-top:14px;border-top:1px solid var(--line);padding-top:10px">
+      <h3 id="tpl-editor-title">编辑模板</h3>
+      <div class="row">
+        <div><label>模板 ID（字母/数字/_/-）</label><input id="tpl-id"></div>
+        <div><label>名称</label><input id="tpl-name"></div>
+        <div><label>版本</label><input id="tpl-version" value="1.0"></div>
+      </div>
+      <div id="tpl-dept-fields">
+        <div class="row">
+          <div><label>角色 role</label><textarea id="tpl-role" rows="2"></textarea></div>
+          <div><label>疾病谱 disease_scope</label><textarea id="tpl-disease-scope" rows="2"></textarea></div>
+        </div>
+        <div class="row">
+          <div><label>术语 terminology</label><textarea id="tpl-terminology" rows="2"></textarea></div>
+          <div><label>风格 style</label><textarea id="tpl-style" rows="2"></textarea></div>
+        </div>
+        <label>约束 constraints</label><textarea id="tpl-constraints" rows="2"></textarea>
+      </div>
+      <div id="tpl-exam-fields" style="display:none">
+        <label>适用范围 scope</label><input id="tpl-scope">
+        <label>输出字段（key / 标题 / 必填 / 写作提示）</label>
+        <div id="tpl-fields"></div>
+        <button class="secondary" onclick="addTplField()">添加字段</button>
+      </div>
+      <button onclick="saveTemplateForm()">保存模板</button>
+      <button class="secondary" onclick="cancelTemplateEdit()">取消</button>
+      <div id="tpl-status" class="hint" style="margin-top:6px"></div>
+    </div>
+    <div class="links" style="margin-top:12px">
+      <label class="inline">导入模板 JSON <input id="tpl-import-file" type="file" accept=".json" style="width:auto" onchange="importTemplateFile()"></label>
+    </div>
+    <div id="tpl-import-status" class="hint"></div>
+  </section>
+</main>
+<script src="/static/common.js"></script>
+<script>
+let templateCatalog = {departments:[], exams:[], default:{department_id:'general', exam_id:'general_segmentation'}};
+let tplEditing = null;
+
+async function loadTemplates(){
+  try{
+    templateCatalog = await api('/api/templates');
+    renderTemplateLists();
+  }catch(e){ $('notice').textContent = '模板加载失败: ' + e.message; }
+}
+
+function renderTemplateLists(){
+  const map = {departments:'dept-list', exams:'exam-list'};
+  for(const kind of ['departments','exams']){
+    const items = templateCatalog[kind] || [];
+    $(map[kind]).innerHTML = items.map(t => `<div class="tpl-item">
+      <div><b>${esc(t.name)}</b> <span class="muted">${esc(t.id)} · v${esc(t.version)}</span> ${t.builtin?'<span class="badge-peak">内置</span>':''}</div>
+      ${t.disease_scope?`<div class="muted">疾病谱：${esc(t.disease_scope)}</div>`:''}
+      ${t.scope?`<div class="muted">${esc(t.scope)}</div>`:''}
+      <div class="links">
+        <a href="javascript:void(0)" onclick="editTemplate('${kind}','${esc(t.id)}')">编辑</a>
+        <a href="javascript:void(0)" onclick="exportTemplate('${kind}','${esc(t.id)}')">导出</a>
+        ${t.builtin?'':`<a href="javascript:void(0)" onclick="deleteTemplate('${kind}','${esc(t.id)}')">删除</a>`}
+      </div>
+    </div>`).join('');
+  }
+}
+
+function newTemplate(kind){
+  tplEditing = {kind, isNew:true, id:''};
+  $('tpl-editor-title').textContent = kind==='departments' ? '新建科室模板' : '新建检查类型模板';
+  $('tpl-id').value = ''; $('tpl-id').disabled = false;
+  $('tpl-name').value = ''; $('tpl-version').value = '1.0';
+  ['tpl-role','tpl-disease-scope','tpl-terminology','tpl-style','tpl-constraints','tpl-scope'].forEach(id => $(id).value = '');
+  $('tpl-fields').innerHTML = '';
+  $('tpl-dept-fields').style.display = kind==='departments' ? 'block' : 'none';
+  $('tpl-exam-fields').style.display = kind==='exams' ? 'block' : 'none';
+  if(kind==='exams') addTplField('findings','影像所见',true,'逐条描述客观影像所见');
+  $('tpl-status').textContent = '';
+  $('tpl-editor').style.display = 'block';
+}
+
+function editTemplate(kind, id){
+  const item = (templateCatalog[kind]||[]).find(t=>t.id===id);
+  if(!item) return;
+  tplEditing = {kind, isNew:false, id};
+  $('tpl-editor-title').textContent = `编辑模板：${item.name}（${item.builtin?'内置只读':'自定义'}）`;
+  $('tpl-id').value = item.id; $('tpl-id').disabled = true;
+  $('tpl-name').value = item.name || ''; $('tpl-version').value = item.version || '1.0';
+  $('tpl-role').value = item.role || ''; $('tpl-disease-scope').value = item.disease_scope || '';
+  $('tpl-terminology').value = item.terminology || ''; $('tpl-style').value = item.style || '';
+  $('tpl-constraints').value = item.constraints || ''; $('tpl-scope').value = item.scope || '';
+  $('tpl-fields').innerHTML = '';
+  $('tpl-dept-fields').style.display = kind==='departments' ? 'block' : 'none';
+  $('tpl-exam-fields').style.display = kind==='exams' ? 'block' : 'none';
+  (item.fields||[]).forEach(f => addTplField(f.key, f.title, f.required, f.hint));
+  $('tpl-status').textContent = item.builtin ? '内置模板只读，可修改后以新 ID 另存。' : '';
+  $('tpl-editor').style.display = 'block';
+}
+
+function addTplField(key='', title='', required=false, hint=''){
+  const div = document.createElement('div');
+  div.className = 'tpl-field-row';
+  div.innerHTML = `<input class="f-key" placeholder="key" value="${esc(key)}">
+    <input class="f-title" placeholder="标题" value="${esc(title)}">
+    <label class="inline"><input type="checkbox" class="f-req" ${required?'checked':''} style="width:auto"> 必填</label>
+    <input class="f-hint" placeholder="写作提示" value="${esc(hint)}">
+    <button class="secondary" onclick="this.parentElement.remove()">移除</button>`;
+  $('tpl-fields').appendChild(div);
+}
+
+async function saveTemplateForm(){
+  if(!tplEditing) return;
+  const kind = tplEditing.kind;
+  const tpl = {
+    id: tplEditing.isNew ? $('tpl-id').value.trim() : tplEditing.id,
+    name: $('tpl-name').value.trim(), version: $('tpl-version').value.trim() || '1.0',
+  };
+  if(kind==='departments'){
+    Object.assign(tpl, {role:$('tpl-role').value.trim(), disease_scope:$('tpl-disease-scope').value.trim(),
+      terminology:$('tpl-terminology').value.trim(), style:$('tpl-style').value.trim(),
+      constraints:$('tpl-constraints').value.trim()});
+  }else{
+    tpl.scope = $('tpl-scope').value.trim();
+    tpl.fields = Array.from(document.querySelectorAll('#tpl-fields .tpl-field-row')).map(row => ({
+      key: row.querySelector('.f-key').value.trim(),
+      title: row.querySelector('.f-title').value.trim(),
+      required: row.querySelector('.f-req').checked,
+      hint: row.querySelector('.f-hint').value.trim(),
+    }));
+  }
+  try{
+    if(tplEditing.isNew) await api('/api/templates',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({kind, template:tpl})});
+    else await api(`/api/templates/${kind}/${encodeURIComponent(tplEditing.id)}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(tpl)});
+    $('tpl-editor').style.display = 'none';
+    await loadTemplates();
+    $('tpl-import-status').textContent = `模板已保存：${tpl.name}`;
+  }catch(e){ $('tpl-status').textContent = '保存失败: ' + e.message; }
+}
+
+function cancelTemplateEdit(){ $('tpl-editor').style.display = 'none'; }
+
+async function deleteTemplate(kind, id){
+  if(!confirm(`删除模板 ${id}？`)) return;
+  try{
+    await api(`/api/templates/${kind}/${encodeURIComponent(id)}`,{method:'DELETE'});
+    await loadTemplates();
+    $('tpl-import-status').textContent = '模板已删除：' + id;
+  }catch(e){ $('tpl-import-status').textContent = '删除失败: ' + e.message; }
+}
+
+async function exportTemplate(kind, id){
+  try{
+    const data = await api(`/api/templates/${kind}/${encodeURIComponent(id)}/export`);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+    const a = document.createElement('a'); a.href = url; a.download = `template-${id}.json`; a.click();
+    URL.revokeObjectURL(url);
+  }catch(e){ $('tpl-import-status').textContent = '导出失败: ' + e.message; }
+}
+
+async function importTemplateFile(){
+  const file = $('tpl-import-file').files[0]; if(!file) return;
+  try{
+    const data = JSON.parse(await file.text());
+    const saved = await api('/api/templates/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+    await loadTemplates();
+    $('tpl-import-status').textContent = `模板已导入：${saved.name}`;
+  }catch(e){ $('tpl-import-status').textContent = '导入失败: ' + e.message; }
+  $('tpl-import-file').value = '';
+}
+
+loadTemplates().then(() => { $('notice').textContent = '模板管理页：内置模板只读，自定义模板保存在用户私有目录并支持 JSON 导入导出。'; });
+</script>
+</body>
+</html>
